@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar Plan Calculator</title>
+<style>
+  body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#14213d}
+  header{background:#1e3a8a;color:#fff;padding:14px;font-size:18px;font-weight:bold}
+  main{max-width:520px;margin:auto;padding:12px}
+  .box{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px;border:1px solid #dbe3ef}
+  h2{font-size:15px;margin:0 0 8px}
+  label{font-size:12px;color:#5b6b85;display:block;margin:6px 0 2px}
+  input,select{width:100%;padding:10px;font-size:16px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box}
+  .r{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}
+  .r label{font-size:11px}
+  .res{font-size:13px;color:#475569;margin-top:6px}
+  .big{background:#14532d;color:#fff;border-radius:12px;padding:16px;text-align:center;margin-bottom:12px}
+  .big.neg{background:#7f1d1d}
+  .big b{font-size:34px;display:block}
+  .line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #e5eaf2;font-size:14px}
+  button{padding:10px;font-size:15px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;width:100%}
+</style>
+</head>
+<body>
+<header>☀️ Solar Plan Calculator</header>
+<main>
+
+  <div class="box">
+    <h2>1. Customers by size</h2>
+    <div id="rows"></div>
+    <button onclick="addRow()">+ Add another size</button>
+  </div>
+
+  <div class="box">
+    <h2>2. Plan and commission</h2>
+    <label>Visits per year (6, 12, 15...)</label>
+    <input id="visits" type="number" value="6" oninput="calc()">
+    <label>Commission type</label>
+    <select id="ctype" onchange="calc()">
+      <option value="flat">Rupees per plan</option>
+      <option value="pct">Percent of sales</option>
+    </select>
+    <label>Commission amount</label>
+    <input id="camt" type="number" value="150" oninput="calc()">
+    <label>Number of partners</label>
+    <input id="partners" type="number" value="2" oninput="calc()">
+  </div>
+
+  <div class="big" id="big">
+    Money left in hand per year
+    <b id="net">₹0</b>
+  </div>
+
+  <div class="box" id="out"></div>
+</main>
+
+<script>
+// Each row: [kW, customers, price per visit, your cost per visit]
+// These numbers are only starting guesses. Change them in the app.
+var rows = [[3,0,300,70],[5,0,450,80],[7,0,500,90],[10,0,650,110],[15,0,900,140],[50,0,2500,300]];
+
+function $(id){ return document.getElementById(id); }
+function n(x){ var v = parseFloat(x); return isFinite(v) ? v : 0; }
+function money(x){
+  x = Math.round(x);
+  return (x < 0 ? "-" : "") + "₹" + Math.abs(x).toLocaleString("en-IN");
+}
+
+function draw(){
+  var h = "";
+  rows.forEach(function(r, i){
+    h += '<div style="margin-bottom:12px"><div class="r">' +
+      '<div><label>kW</label><input type="number" value="'+r[0]+'" oninput="rows['+i+'][0]=this.value;calc()"></div>' +
+      '<div><label>Customers</label><input type="number" placeholder="0" value="'+(r[1]||"")+'" oninput="rows['+i+'][1]=this.value;calc()"></div>' +
+      '<div><label>Price/visit</label><input type="number" value="'+r[2]+'" oninput="rows['+i+'][2]=this.value;calc()"></div>' +
+      '<div><label>Cost/visit</label><input type="number" value="'+r[3]+'" oninput="rows['+i+'][3]=this.value;calc()"></div>' +
+      '</div><div class="res" id="res'+i+'"></div></div>';
+  });
+  $("rows").innerHTML = h;
+  calc();
+}
+
+function addRow(){ rows.push([0,0,0,0]); draw(); }
+
+function calc(){
+  var v = n($("visits").value), pct = $("ctype").value == "pct", ca = n($("camt").value);
+  var P = Math.max(1, n($("partners").value));
+  var cust = 0, sales = 0, com = 0, cost = 0;
+
+  rows.forEach(function(r, i){
+    var c = n(r[1]);
+    var s = c * n(r[2]) * v;                 // sales
+    var m = pct ? s * ca / 100 : c * ca;     // commission
+    var k = c * n(r[3]) * v;                 // working cost
+    cust += c; sales += s; com += m; cost += k;
+    $("res"+i).textContent = c
+      ? c + " customers: sales " + money(s) + ", left " + money(s - m - k)
+      : "";
+  });
+
+  var net = sales - com - cost;
+  $("net").textContent = money(net);
+  $("big").className = "big" + (net < 0 ? " neg" : "");
+
+  var lines = [
+    ["Customers", cust],
+    ["Total visits per year", cust * v],
+    ["Plan sales", money(sales)],
+    ["Commission paid", money(-com)],
+    ["Working cost", money(-cost)],
+    ["Left per month", money(net / 12)],
+    ["Each partner per year", money(net / P)],
+    ["Each partner per month", money(net / P / 12)]
+  ];
+  $("out").innerHTML = lines.map(function(l){
+    return '<div class="line"><span>'+l[0]+'</span><b>'+l[1]+'</b></div>';
+  }).join("");
+}
+
+draw();
+</script>
+</body>
+</html>
